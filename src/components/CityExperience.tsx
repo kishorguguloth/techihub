@@ -33,12 +33,41 @@ function isWalkable(x:number,z:number):boolean {
  return true;
 }
 function Building({x,z,w,d,h,color,name}:{x:number;z:number;w:number;d:number;h:number;color:string;name?:string}){
- const levels=Math.max(2,Math.floor(h/3));
- return <group position={[x,0,z]}><mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,d]}/><meshStandardMaterial color={color} roughness={0.82}/></mesh>
- <mesh position={[0,h+.25,0]} castShadow><boxGeometry args={[w+.7,.5,d+.7]}/><meshStandardMaterial color="#424d5d"/></mesh>
- {Array.from({length:levels},(_,i)=>[-1,1].map((side,j)=><group key={`${i}-${j}`} position={[0,2+i*2.8,side*(d/2+.025)]}>{Array.from({length:Math.max(2,Math.floor(w/2.7))},(_,k)=>{const n=Math.max(2,Math.floor(w/2.7));return <mesh key={k} position={[(k-(n-1)/2)*2.55,0,0]}><planeGeometry args={[1.3,1.55]}/><meshStandardMaterial color={(i+k)%4===0?'#f8d69d':'#8caab8'} emissive={(i+k)%4===0?'#ae7e45':'#233c4a'} emissiveIntensity={.15} roughness={.25}/></mesh>})}</group>))}
- {name&&<group position={[0,3,d/2+.11]}><mesh><boxGeometry args={[Math.min(w-1,12),1.55,.22]}/><meshStandardMaterial color="#253344"/></mesh><Text position={[0,0,.16]} fontSize={.63} color="#f4e8d8" anchorX="center" anchorY="middle" maxWidth={w-2}>{name}</Text></group>}
- <mesh position={[0,1.15,d/2+.09]}><boxGeometry args={[2.2,2.3,.15]}/><meshStandardMaterial color="#2b4657"/></mesh></group>
+ const floors=Math.max(2,Math.floor(h/3.4));
+ const columns=Math.max(2,Math.floor(w/2.6));
+ const rows=Array.from({length:floors-1},(_,i)=>i);
+ const cols=Array.from({length:columns},(_,i)=>i);
+ const commercial=Boolean(name);
+ const glass= color==='#8296aa'||color==='#8ca7b6'||color==='#9babb9';
+ return <group position={[x,0,z]}>
+  <mesh position={[0,h/2,0]} castShadow receiveShadow><boxGeometry args={[w,h,d]}/><meshStandardMaterial color={color} roughness={glass?.36:.88} metalness={glass?.25:.04}/></mesh>
+  {/* Architectural corner trims, floor slabs and a deep roof cornice */}
+  {[-1,1].map(side=><group key={side}>
+    <mesh position={[side*(w/2-.24),h/2,d/2+.08]} castShadow><boxGeometry args={[.48,h,.26]}/><meshStandardMaterial color="#eee6d8" roughness={.85}/></mesh>
+    <mesh position={[side*(w/2+.06),h/2,0]}><boxGeometry args={[.16,h,d+.25]}/><meshStandardMaterial color="#4e5c67"/></mesh>
+  </group>)}
+  {rows.map(i=><group key={i}>
+    <mesh position={[0,(i+1)*3.4,d/2+.10]}><boxGeometry args={[w+.3,.16,.35]}/><meshStandardMaterial color="#e7dfd1"/></mesh>
+    <mesh position={[0,(i+1)*3.4,-d/2-.10]}><boxGeometry args={[w+.3,.16,.35]}/><meshStandardMaterial color="#e7dfd1"/></mesh>
+    {cols.map(k=>{const px=(k-(columns-1)/2)*(w-.9)/columns;const lit=(i*7+k*3)%5===0;return <group key={k}>
+      {[-1,1].map(side=><group key={side} position={[px,(i+1)*3.4-1.45,side*(d/2+.09)]}>
+        <mesh><boxGeometry args={[(w-.9)/columns*.7,1.85,.10]}/><meshStandardMaterial color={lit?'#ffdf9e':'#547c8e'} metalness={.35} roughness={.18} emissive={lit?'#dca85c':'#152b38'} emissiveIntensity={lit?.38:.12}/></mesh>
+        <mesh position={[0,0,side*.08]}><boxGeometry args={[.08,1.9,.08]}/><meshStandardMaterial color="#d5dce0" metalness={.65}/></mesh>
+        <mesh position={[0,-1,side*.12]}><boxGeometry args={[(w-.9)/columns*.75,.12,.22]}/><meshStandardMaterial color="#e5e1d7"/></mesh>
+      </group>)}
+    </group>})}
+  </group>)}
+  <mesh position={[0,h+.3,0]} castShadow><boxGeometry args={[w+.9,.6,d+.9]}/><meshStandardMaterial color="#354653" roughness={.65}/></mesh>
+  <mesh position={[w*.25,h+.85,-d*.15]}><boxGeometry args={[w*.2,.55,d*.25]}/><meshStandardMaterial color="#596873" metalness={.4}/></mesh>
+  <mesh position={[0,1.65,d/2+.19]}><boxGeometry args={[commercial?w*.76:3.1,3.05,.25]}/><meshStandardMaterial color={commercial?'#294e5a':'#304954'} metalness={.35} roughness={.3}/></mesh>
+  <mesh position={[0,1.65,d/2+.34]}><boxGeometry args={[.12,2.9,.08]}/><meshStandardMaterial color="#c6d9dc"/></mesh>
+  <mesh position={[0,.20,d/2+1.25]} receiveShadow><boxGeometry args={[commercial?w*.9:4,.35,2.2]}/><meshStandardMaterial color="#b9b3a8"/></mesh>
+  {commercial&&<group>
+    <mesh position={[0,3.9,d/2+.45]} castShadow><boxGeometry args={[Math.min(w-.8,15),1.25,1.1]}/><meshStandardMaterial color="#1a3945"/></mesh>
+    <Text position={[0,3.9,d/2+1.03]} fontSize={.58} color="#fff0d4" anchorX="center" anchorY="middle" maxWidth={w-2}>{name}</Text>
+    <mesh position={[0,3.2,d/2+1.05]}><boxGeometry args={[Math.min(w-.9,14),.10,.15]}/><meshStandardMaterial color="#e9b87a" emissive="#d09b57" emissiveIntensity={.35}/></mesh>
+  </group>}
+ </group>
 }
 function Tree({x,z,s=1}:{x:number;z:number;s?:number}){return <group position={[x,0,z]} scale={s}><mesh castShadow position={[0,1.55,0]}><cylinderGeometry args={[.23,.34,3,7]}/><meshStandardMaterial color="#80634e"/></mesh><mesh castShadow position={[0,4.1,0]}><icosahedronGeometry args={[2.1,1]}/><meshStandardMaterial color="#4e876e" roughness={1}/></mesh><mesh castShadow position={[.7,3.7,.3]}><icosahedronGeometry args={[1.4,1]}/><meshStandardMaterial color="#649e7d" roughness={1}/></mesh></group>}
 function StreetLamp({x,z}:{x:number;z:number}){return <group position={[x,0,z]}><mesh position={[0,3.4,0]}><cylinderGeometry args={[.07,.12,6.8,8]}/><meshStandardMaterial color="#343b44" metalness={.65}/></mesh><mesh position={[.7,6.75,0]}><boxGeometry args={[1.5,.12,.12]}/><meshStandardMaterial color="#343b44"/></mesh><mesh position={[1.35,6.56,0]}><boxGeometry args={[.55,.15,.55]}/><meshStandardMaterial color="#ffe6b0" emissive="#f7bc71" emissiveIntensity={1.7}/></mesh><pointLight position={[1.35,6.3,0]} intensity={.65} distance={12} color="#ffd7a3"/></group>}
@@ -52,8 +81,50 @@ return <group><mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry arg
 <mesh position={[0,1.1,0]} castShadow><cylinderGeometry args={[2.4,3.1,2.2,12]}/><meshStandardMaterial color="#d9c5a4"/></mesh><mesh position={[0,2.5,0]}><sphereGeometry args={[1.15,16,16]}/><meshStandardMaterial color="#87c7d5" metalness={.2} roughness={.15}/></mesh><pointLight position={[0,4,0]} intensity={2} distance={15} color="#99d9ff"/>
 {PLACES.map((p,i)=><Float key={i} speed={1.1} floatIntensity={.3}><group position={[p.x,19,p.z]}><mesh><sphereGeometry args={[.55,12,12]}/><meshBasicMaterial color="#f7c789"/></mesh><Text position={[0,1.5,0]} fontSize={1.2} color="#ffffff" outlineColor="#344054" outlineWidth={.08} anchorX="center">{p.name}</Text></group></Float>)}
 </group>}
-function Avatar({position,heading}:{position:React.MutableRefObject<THREE.Vector3>;heading:React.MutableRefObject<number>}){const group=useRef<THREE.Group>(null);useFrame((_,delta)=>{if(group.current){group.current.position.copy(position.current);group.current.rotation.y=heading.current;const moving=(window as any).__techihubMoving;group.current.children[0].rotation.z=moving?Math.sin(performance.now()*.012)*.08:0}});return <group ref={group}><group><mesh position={[0,1.15,0]} castShadow><capsuleGeometry args={[.43,.9,6,12]}/><meshStandardMaterial color="#e6a66f"/></mesh><mesh position={[0,2.15,0]} castShadow><sphereGeometry args={[.39,16,16]}/><meshStandardMaterial color="#e3b08c"/></mesh><mesh position={[0,2.4,-.06]} castShadow><sphereGeometry args={[.4,12,12,0,Math.PI*2,0,Math.PI/2]}/><meshStandardMaterial color="#33343d"/></mesh>{[-.26,.26].map((v,i)=><mesh key={i} position={[v,.42,0]} castShadow><capsuleGeometry args={[.13,.7,4,8]}/><meshStandardMaterial color="#263b53"/></mesh>)}<mesh position={[0,1.55,-.36]}><boxGeometry args={[.64,.62,.18]}/><meshStandardMaterial color="#42576d"/></mesh></group><mesh rotation={[-Math.PI/2,0,0]} position={[0,.02,0]}><circleGeometry args={[.65,20]}/><meshBasicMaterial color="#1d2939" transparent opacity={.2}/></mesh></group>}
-function PlayerController({onPosition}:{onPosition:(x:number,z:number)=>void}){const pos=useRef(new THREE.Vector3(0,0,6));const heading=useRef(0);const keys=useRef(new Set<string>());const {camera,gl}=useThree();const lastReport=useRef(0);useEffect(()=>{const down=(e:KeyboardEvent)=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.current.add(e.key.toLowerCase())};const up=(e:KeyboardEvent)=>keys.current.delete(e.key.toLowerCase());window.addEventListener('keydown',down);window.addEventListener('keyup',up);return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up)}},[]);useFrame((_,delta)=>{const dt=Math.min(delta,.04);let f=0,side=0;if(keys.current.has('w')||keys.current.has('arrowup'))f++;if(keys.current.has('s')||keys.current.has('arrowdown'))f--;if(keys.current.has('a')||keys.current.has('arrowleft'))side--;if(keys.current.has('d')||keys.current.has('arrowright'))side++;const moving=!!(f||side);(window as any).__techihubMoving=moving;if(moving){const angle=Math.atan2(side,f);const desired=angle;let diff=((desired-heading.current+Math.PI*3)%(Math.PI*2))-Math.PI;heading.current+=diff*Math.min(1,dt*9);const speed=keys.current.has('shift')?12:7;const nx=pos.current.x+Math.sin(heading.current)*speed*dt;const nz=pos.current.z-Math.cos(heading.current)*speed*dt;if(isWalkable(nx,pos.current.z))pos.current.x=nx;if(isWalkable(pos.current.x,nz))pos.current.z=nz}const offset=new THREE.Vector3(0,8,14);const target=pos.current.clone().add(offset);camera.position.lerp(target,1-Math.exp(-dt*3.3));camera.lookAt(pos.current.x,1.4,pos.current.z);if(performance.now()-lastReport.current>220){onPosition(pos.current.x,pos.current.z);lastReport.current=performance.now()}});return <Avatar position={pos} heading={heading}/>}
+function Avatar({position,heading}:{position:React.MutableRefObject<THREE.Vector3>;heading:React.MutableRefObject<number>}){
+ const root=useRef<THREE.Group>(null);
+ const leftArm=useRef<THREE.Group>(null),rightArm=useRef<THREE.Group>(null);
+ const leftLeg=useRef<THREE.Group>(null),rightLeg=useRef<THREE.Group>(null);
+ const phase=useRef(0);
+ useFrame((_,dt)=>{
+  if(!root.current)return;
+  root.current.position.copy(position.current);
+  root.current.rotation.y=heading.current;
+  const moving=Boolean((window as any).__techihubMoving);
+  phase.current+=Math.min(dt,.05)*(moving?11:2);
+  const swing=moving?Math.sin(phase.current)*.56:0;
+  if(leftArm.current)leftArm.current.rotation.x=THREE.MathUtils.lerp(leftArm.current.rotation.x,swing,Math.min(1,dt*13));
+  if(rightArm.current)rightArm.current.rotation.x=THREE.MathUtils.lerp(rightArm.current.rotation.x,-swing,Math.min(1,dt*13));
+  if(leftLeg.current)leftLeg.current.rotation.x=THREE.MathUtils.lerp(leftLeg.current.rotation.x,-swing*.8,Math.min(1,dt*13));
+  if(rightLeg.current)rightLeg.current.rotation.x=THREE.MathUtils.lerp(rightLeg.current.rotation.x,swing*.8,Math.min(1,dt*13));
+ });
+ const skin='#e9b58d',jacket='#eea85d',trousers='#263e59';
+ return <group ref={root}>
+  <mesh position={[0,.035,0]} rotation={[-Math.PI/2,0,0]}><circleGeometry args={[.78,24]}/><meshBasicMaterial color="#10212c" transparent opacity={.22} depthWrite={false}/></mesh>
+  {/* Character faces forward along local -Z, matching the existing movement controller. */}
+  <mesh position={[0,1.56,0]} castShadow><boxGeometry args={[1.08,1.12,.58]}/><meshStandardMaterial color={jacket} roughness={.85}/></mesh>
+  <mesh position={[0,1.61,-.305]}><boxGeometry args={[.25,.65,.035]}/><meshStandardMaterial color="#f5e5c9"/></mesh>
+  <mesh position={[0,2.55,0]} castShadow><boxGeometry args={[.79,.79,.73]}/><meshStandardMaterial color={skin} roughness={.9}/></mesh>
+  <mesh position={[0,2.97,.025]} castShadow><boxGeometry args={[.86,.19,.82]}/><meshStandardMaterial color="#2b2527" roughness={.95}/></mesh>
+  <mesh position={[0,2.82,.35]}><boxGeometry args={[.86,.32,.19]}/><meshStandardMaterial color="#2b2527"/></mesh>
+  {[-.19,.19].map(x=><group key={x}>
+   <mesh position={[x,2.61,-.376]}><boxGeometry args={[.095,.095,.035]}/><meshStandardMaterial color="#302b2c"/></mesh>
+   <mesh position={[x,2.67,-.402]}><boxGeometry args={[.13,.035,.03]}/><meshStandardMaterial color="#46312b"/></mesh>
+  </group>)}
+  <mesh position={[0,2.38,-.38]}><boxGeometry args={[.25,.045,.03]}/><meshStandardMaterial color="#9b5b51"/></mesh>
+  {[-1,1].map(side=><group key={side}>
+   <group ref={side===-1?leftArm:rightArm} position={[side*.72,2.02,0]}>
+    <mesh position={[0,-.35,0]} castShadow><boxGeometry args={[.36,.74,.48]}/><meshStandardMaterial color={jacket}/></mesh>
+    <mesh position={[0,-.78,0]} castShadow><boxGeometry args={[.34,.28,.43]}/><meshStandardMaterial color={skin}/></mesh>
+   </group>
+   <group ref={side===-1?leftLeg:rightLeg} position={[side*.28,1.01,0]}>
+    <mesh position={[0,-.36,0]} castShadow><boxGeometry args={[.45,.76,.51]}/><meshStandardMaterial color={trousers}/></mesh>
+    <mesh position={[0,-.81,-.09]} castShadow><boxGeometry args={[.47,.21,.71]}/><meshStandardMaterial color="#f3f1eb" roughness={.8}/></mesh>
+   </group>
+  </group>)}
+ </group>;
+}
+function PlayerController({onPosition}:{onPosition:(x:number,z:number)=>void}){const pos=useRef(new THREE.Vector3(0,0,6));const heading=useRef(0);const keys=useRef(new Set<string>());const {camera,gl}=useThree();const lastReport=useRef(0);useEffect(()=>{const down=(e:KeyboardEvent)=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.current.add(e.key.toLowerCase())};const up=(e:KeyboardEvent)=>keys.current.delete(e.key.toLowerCase());window.addEventListener('keydown',down);window.addEventListener('keyup',up);return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up)}},[]);useFrame((_,delta)=>{const dt=Math.min(delta,.04);let f=0,side=0;if(keys.current.has('w')||keys.current.has('arrowup'))f++;if(keys.current.has('s')||keys.current.has('arrowdown'))f--;if(keys.current.has('a')||keys.current.has('arrowleft'))side--;if(keys.current.has('d')||keys.current.has('arrowright'))side++;const moving=!!(f||side);(window as any).__techihubMoving=moving;if(moving){const angle=Math.atan2(side,f);const desired=angle;let diff=((desired-heading.current+Math.PI*3)%(Math.PI*2))-Math.PI;heading.current+=diff*Math.min(1,dt*9);const speed=keys.current.has('shift')?12:7;const dx=Math.sin(heading.current)*speed*dt,dz=-Math.cos(heading.current)*speed*dt;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18));for(let i=0;i<steps;i++){const nx=pos.current.x+dx/steps,nz=pos.current.z+dz/steps;if(isWalkable(nx,pos.current.z))pos.current.x=nx;if(isWalkable(pos.current.x,nz))pos.current.z=nz}}const offset=new THREE.Vector3(0,8,14);const target=pos.current.clone().add(offset);camera.position.lerp(target,1-Math.exp(-dt*3.3));camera.lookAt(pos.current.x,1.4,pos.current.z);if(performance.now()-lastReport.current>220){onPosition(pos.current.x,pos.current.z);lastReport.current=performance.now()}});return <Avatar position={pos} heading={heading}/>}
 function World({onPosition,night}:{onPosition:(x:number,z:number)=>void;night:boolean}){return <Canvas shadows dpr={[1,1.7]} camera={{position:[0,10,20],fov:57,near:.1,far:450}} gl={{antialias:true}}><color attach="background" args={[night?'#182437':'#c3d7dc']}/><fog attach="fog" args={[night?'#182437':'#c3d7dc',90,240]}/><ambientLight intensity={night?.45:1.35}/><hemisphereLight args={['#dceaf3','#6e756e',night?.5:1.6]}/><directionalLight castShadow position={[40,75,30]} intensity={night?1.1:2.5} shadow-mapSize={[2048,2048]} shadow-camera-left={-110} shadow-camera-right={110} shadow-camera-top={110} shadow-camera-bottom={-110}/><Sky sunPosition={night?[-15,-5,-15]:[70,30,10]} turbidity={6}/>{night&&<Stars radius={150} depth={40} count={1000} factor={3}/>}<City/><PlayerController onPosition={onPosition}/></Canvas>}
 export default function CityExperience(){const [entered,setEntered]=useState(false);const [night,setNight]=useState(false);const [help,setHelp]=useState(false);const [places,setPlaces]=useState(false);const [position,setPosition]=useState({x:0,z:6});const [muted,setMuted]=useState(true);const nearest=useMemo(()=>PLACES.map(p=>({...p,distance:Math.hypot(position.x-p.x,position.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0],[position]);return <main className="experience"><div className="world"><World onPosition={(x,z)=>setPosition({x,z})} night={night}/></div><div className="world-shade"/><header className="topbar"><a className="logo" href="/"><span className="logo-mark">t<span>.</span></span><span>techi<span className="logo-accent">hub</span><small>THE CITY IS YOURS</small></span></a><nav className="desktop-nav"><span className="nav-current">Explore city</span><button onClick={()=>setPlaces(true)}>Districts</button><button onClick={()=>setHelp(true)}>How to play</button></nav><div className="top-actions"><span className="live-pill"><i/> LIVE WORLD <b>V 0.1</b></span><button className="icon-btn" aria-label="Toggle day and night" onClick={()=>setNight(v=>!v)}>{night?'☀':'☾'}</button><button className="icon-btn" aria-label="Open help" onClick={()=>setHelp(true)}><Menu size={19}/></button></div></header><aside className="left-rail"><div className="vertical-label">WELCOME TO THE NEXT DIMENSION</div><span className="rail-line"/><div className="rail-index">01 / 04</div></aside><div className="right-rail"><button onClick={()=>setPlaces(true)}><Compass size={19}/><span>EXPLORE</span></button><button onClick={()=>setHelp(true)}><Keyboard size={19}/><span>CONTROLS</span></button><button onClick={()=>setMuted(v=>!v)} title="Audio is not yet implemented">{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}<span>AUDIO</span></button></div>{!entered?<section className="hero"><div className="hero-eyebrow"><span/> A NEW KIND OF WORLD IS HERE</div><h1>THE CITY<br/>IS <em>YOURS.</em></h1><p>Not just a place on a map. A world to wander, discover and make your own. Welcome to the beginning of something extraordinary.</p><div className="hero-buttons"><button className="enter-btn" onClick={()=>setEntered(true)}>ENTER THE CITY <ArrowUpRight size={19}/></button><button className="ghost-btn" onClick={()=>setHelp(true)}>DISCOVER MORE <ChevronRight size={17}/></button></div><div className="hero-bottom"><span><span className="diamond">✦</span> A WORLD BEYOND THE SCREEN</span><span>BUILT TO EXPLORE · MADE TO CONNECT</span></div></section>:<><div className="play-banner"><span className="pulse"/> YOU'RE EXPLORING <strong>TECHIHUB CITY</strong></div><div className="location-card"><div className="location-icon"><MapPin size={19}/></div><div><small>NEARBY DESTINATION</small><strong>{nearest.name}</strong><span>{Math.round(nearest.distance)} METERS AWAY</span></div><button onClick={()=>setPlaces(true)}><ArrowUpRight size={18}/></button></div><div className="control-hint"><span>W</span><div><span>A</span><span>S</span><span>D</span></div><p>MOVE AROUND <br/><b>SHIFT</b> TO RUN</p></div><button className="exit-preview" onClick={()=>setEntered(false)}>EXIT PREVIEW</button></>}
 <div className="bottom-strip"><div className="bottom-left"><span className="tiny-square"/> WORLD 001 <span className="divider-dot">/</span> CENTRAL DISTRICT</div><div className="bottom-right">IMAGINE MORE. EXPLORE FURTHER. <ArrowUpRight size={15}/></div></div>
