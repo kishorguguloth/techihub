@@ -32,6 +32,24 @@ function isWalkable(x:number,z:number):boolean {
  }
  return true;
 }
+
+
+// Keep navigation geometry in sync with the procedural building layout.
+// A small radius around the avatar prevents walking through walls or corners.
+const AVATAR_RADIUS = 0.55;
+function isWalkable(x:number,z:number):boolean {
+ if(Math.abs(x)>103-AVATAR_RADIUS || Math.abs(z)>103-AVATAR_RADIUS) return false;
+ if(Math.hypot(x,z)<3.65) return false;
+ for(let ix=-2;ix<=2;ix++)for(let iz=-2;iz<=2;iz++){
+  if(ix===0&&iz===0)continue;
+  const bx=ix*36+18,bz=iz*36+18;
+  if(Math.abs(bx)>82||Math.abs(bz)>82)continue;
+  const seed=Math.abs(ix*17+iz*29);
+  const w=12+(seed%3)*2,d=12+(seed%4);
+  if(Math.abs(x-bx)<w/2+AVATAR_RADIUS && Math.abs(z-bz)<d/2+AVATAR_RADIUS)return false;
+ }
+ return true;
+}
 function Building({x,z,w,d,h,color,name}:{x:number;z:number;w:number;d:number;h:number;color:string;name?:string}){
  const floors=Math.max(2,Math.floor(h/3.4));
  const columns=Math.max(2,Math.floor(w/2.6));
@@ -124,8 +142,69 @@ function Avatar({position,heading}:{position:React.MutableRefObject<THREE.Vector
   </group>)}
  </group>;
 }
-function PlayerController({onPosition}:{onPosition:(x:number,z:number)=>void}){const pos=useRef(new THREE.Vector3(0,0,6));const heading=useRef(0);const keys=useRef(new Set<string>());const {camera,gl}=useThree();const lastReport=useRef(0);useEffect(()=>{const down=(e:KeyboardEvent)=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.current.add(e.key.toLowerCase())};const up=(e:KeyboardEvent)=>keys.current.delete(e.key.toLowerCase());window.addEventListener('keydown',down);window.addEventListener('keyup',up);return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up)}},[]);useFrame((_,delta)=>{const dt=Math.min(delta,.04);let f=0,side=0;if(keys.current.has('w')||keys.current.has('arrowup'))f++;if(keys.current.has('s')||keys.current.has('arrowdown'))f--;if(keys.current.has('a')||keys.current.has('arrowleft'))side--;if(keys.current.has('d')||keys.current.has('arrowright'))side++;const moving=!!(f||side);(window as any).__techihubMoving=moving;if(moving){const angle=Math.atan2(side,f);const desired=angle;let diff=((desired-heading.current+Math.PI*3)%(Math.PI*2))-Math.PI;heading.current+=diff*Math.min(1,dt*9);const speed=keys.current.has('shift')?12:7;const dx=Math.sin(heading.current)*speed*dt,dz=-Math.cos(heading.current)*speed*dt;const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.18));for(let i=0;i<steps;i++){const nx=pos.current.x+dx/steps,nz=pos.current.z+dz/steps;if(isWalkable(nx,pos.current.z))pos.current.x=nx;if(isWalkable(pos.current.x,nz))pos.current.z=nz}}const offset=new THREE.Vector3(0,8,14);const target=pos.current.clone().add(offset);camera.position.lerp(target,1-Math.exp(-dt*3.3));camera.lookAt(pos.current.x,1.4,pos.current.z);if(performance.now()-lastReport.current>220){onPosition(pos.current.x,pos.current.z);lastReport.current=performance.now()}});return <Avatar position={pos} heading={heading}/>}
+function PlayerController({onPosition}:{onPosition:(x:number,z:number)=>void}){
+ const pos=useRef(new THREE.Vector3(0,0,6));
+ const heading=useRef(0);
+ const keys=useRef(new Set<string>());
+ const orbit=useRef({yaw:0,pitch:.34,distance:11});
+ const dragging=useRef(false);
+ const {camera,gl}=useThree();
+ const lastReport=useRef(0);
+ useEffect(()=>{
+  const canvas=gl.domElement;
+  const down=(e:KeyboardEvent)=>{
+   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)&&!['INPUT','TEXTAREA'].includes((e.target as HTMLElement)?.tagName))e.preventDefault();
+   keys.current.add(e.key.toLowerCase());
+  };
+  const up=(e:KeyboardEvent)=>keys.current.delete(e.key.toLowerCase());
+  const blur=()=>{keys.current.clear();dragging.current=false};
+  const pointerDown=(e:PointerEvent)=>{if(e.button===0||e.button===2){dragging.current=true;canvas.setPointerCapture(e.pointerId)}};
+  const pointerMove=(e:PointerEvent)=>{if(!dragging.current)return;orbit.current.yaw-=e.movementX*.005;orbit.current.pitch=THREE.MathUtils.clamp(orbit.current.pitch+e.movementY*.004,-.15,1.15)};
+  const pointerUp=(e:PointerEvent)=>{dragging.current=false;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)};
+  const wheel=(e:WheelEvent)=>{e.preventDefault();orbit.current.distance=THREE.MathUtils.clamp(orbit.current.distance+e.deltaY*.012,4,22)};
+  const context=(e:MouseEvent)=>e.preventDefault();
+  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);
+  canvas.addEventListener('pointerdown',pointerDown);canvas.addEventListener('pointermove',pointerMove);
+  canvas.addEventListener('pointerup',pointerUp);canvas.addEventListener('pointercancel',pointerUp);
+  canvas.addEventListener('wheel',wheel,{passive:false});canvas.addEventListener('contextmenu',context);
+  return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur);
+   canvas.removeEventListener('pointerdown',pointerDown);canvas.removeEventListener('pointermove',pointerMove);
+   canvas.removeEventListener('pointerup',pointerUp);canvas.removeEventListener('pointercancel',pointerUp);
+   canvas.removeEventListener('wheel',wheel);canvas.removeEventListener('contextmenu',context)};
+ },[gl]);
+ useFrame((_,delta)=>{
+  const dt=Math.min(delta,.04);
+  let f=0,side=0;
+  if(keys.current.has('w')||keys.current.has('arrowup'))f++;
+  if(keys.current.has('s')||keys.current.has('arrowdown'))f--;
+  if(keys.current.has('a')||keys.current.has('arrowleft'))side--;
+  if(keys.current.has('d')||keys.current.has('arrowright'))side++;
+  const moving=Boolean(f||side);
+  (window as any).__techihubMoving=moving;
+  if(moving){
+   const desired=orbit.current.yaw+Math.atan2(side,f);
+   let diff=((desired-heading.current+Math.PI*3)%(Math.PI*2))-Math.PI;
+   heading.current+=diff*Math.min(1,dt*11);
+   const speed=keys.current.has('shift')?11:6.5;
+   const norm=Math.hypot(f,side);
+   const dx=Math.sin(desired)*speed*dt/norm,dz=-Math.cos(desired)*speed*dt/norm;
+   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.16));
+   for(let i=0;i<steps;i++){
+    const nx=pos.current.x+dx/steps,nz=pos.current.z+dz/steps;
+    if(isWalkable(nx,pos.current.z))pos.current.x=nx;
+    if(isWalkable(pos.current.x,nz))pos.current.z=nz;
+   }
+  }
+  const {yaw,pitch,distance}=orbit.current;
+  const horizontal=Math.cos(pitch)*distance;
+  const target=new THREE.Vector3(pos.current.x+Math.sin(yaw)*horizontal,2.1+Math.sin(pitch)*distance,pos.current.z+Math.cos(yaw)*horizontal);
+  camera.position.lerp(target,1-Math.exp(-dt*8));
+  camera.lookAt(pos.current.x,1.75,pos.current.z);
+  if(performance.now()-lastReport.current>220){onPosition(pos.current.x,pos.current.z);lastReport.current=performance.now()}
+ });
+ return <Avatar position={pos} heading={heading}/>;
+}
 function World({onPosition,night}:{onPosition:(x:number,z:number)=>void;night:boolean}){return <Canvas shadows dpr={[1,1.7]} camera={{position:[0,10,20],fov:57,near:.1,far:450}} gl={{antialias:true}}><color attach="background" args={[night?'#182437':'#c3d7dc']}/><fog attach="fog" args={[night?'#182437':'#c3d7dc',90,240]}/><ambientLight intensity={night?.45:1.35}/><hemisphereLight args={['#dceaf3','#6e756e',night?.5:1.6]}/><directionalLight castShadow position={[40,75,30]} intensity={night?1.1:2.5} shadow-mapSize={[2048,2048]} shadow-camera-left={-110} shadow-camera-right={110} shadow-camera-top={110} shadow-camera-bottom={-110}/><Sky sunPosition={night?[-15,-5,-15]:[70,30,10]} turbidity={6}/>{night&&<Stars radius={150} depth={40} count={1000} factor={3}/>}<City/><PlayerController onPosition={onPosition}/></Canvas>}
-export default function CityExperience(){const [entered,setEntered]=useState(false);const [night,setNight]=useState(false);const [help,setHelp]=useState(false);const [places,setPlaces]=useState(false);const [position,setPosition]=useState({x:0,z:6});const [muted,setMuted]=useState(true);const nearest=useMemo(()=>PLACES.map(p=>({...p,distance:Math.hypot(position.x-p.x,position.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0],[position]);return <main className="experience"><div className="world"><World onPosition={(x,z)=>setPosition({x,z})} night={night}/></div><div className="world-shade"/><header className="topbar"><a className="logo" href="/"><span className="logo-mark">t<span>.</span></span><span>techi<span className="logo-accent">hub</span><small>THE CITY IS YOURS</small></span></a><nav className="desktop-nav"><span className="nav-current">Explore city</span><button onClick={()=>setPlaces(true)}>Districts</button><button onClick={()=>setHelp(true)}>How to play</button></nav><div className="top-actions"><span className="live-pill"><i/> LIVE WORLD <b>V 0.1</b></span><button className="icon-btn" aria-label="Toggle day and night" onClick={()=>setNight(v=>!v)}>{night?'☀':'☾'}</button><button className="icon-btn" aria-label="Open help" onClick={()=>setHelp(true)}><Menu size={19}/></button></div></header><aside className="left-rail"><div className="vertical-label">WELCOME TO THE NEXT DIMENSION</div><span className="rail-line"/><div className="rail-index">01 / 04</div></aside><div className="right-rail"><button onClick={()=>setPlaces(true)}><Compass size={19}/><span>EXPLORE</span></button><button onClick={()=>setHelp(true)}><Keyboard size={19}/><span>CONTROLS</span></button><button onClick={()=>setMuted(v=>!v)} title="Audio is not yet implemented">{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}<span>AUDIO</span></button></div>{!entered?<section className="hero"><div className="hero-eyebrow"><span/> A NEW KIND OF WORLD IS HERE</div><h1>THE CITY<br/>IS <em>YOURS.</em></h1><p>Not just a place on a map. A world to wander, discover and make your own. Welcome to the beginning of something extraordinary.</p><div className="hero-buttons"><button className="enter-btn" onClick={()=>setEntered(true)}>ENTER THE CITY <ArrowUpRight size={19}/></button><button className="ghost-btn" onClick={()=>setHelp(true)}>DISCOVER MORE <ChevronRight size={17}/></button></div><div className="hero-bottom"><span><span className="diamond">✦</span> A WORLD BEYOND THE SCREEN</span><span>BUILT TO EXPLORE · MADE TO CONNECT</span></div></section>:<><div className="play-banner"><span className="pulse"/> YOU'RE EXPLORING <strong>TECHIHUB CITY</strong></div><div className="location-card"><div className="location-icon"><MapPin size={19}/></div><div><small>NEARBY DESTINATION</small><strong>{nearest.name}</strong><span>{Math.round(nearest.distance)} METERS AWAY</span></div><button onClick={()=>setPlaces(true)}><ArrowUpRight size={18}/></button></div><div className="control-hint"><span>W</span><div><span>A</span><span>S</span><span>D</span></div><p>MOVE AROUND <br/><b>SHIFT</b> TO RUN</p></div><button className="exit-preview" onClick={()=>setEntered(false)}>EXIT PREVIEW</button></>}
+export default function CityExperience(){const [entered,setEntered]=useState(false);const [night,setNight]=useState(false);const [help,setHelp]=useState(false);const [places,setPlaces]=useState(false);const [position,setPosition]=useState({x:0,z:6});const [muted,setMuted]=useState(true);const nearest=useMemo(()=>PLACES.map(p=>({...p,distance:Math.hypot(position.x-p.x,position.z-p.z)})).sort((a,b)=>a.distance-b.distance)[0],[position]);return <main className="experience"><div className="world"><World onPosition={(x,z)=>setPosition({x,z})} night={night}/></div><div className="world-shade"/><header className="topbar"><a className="logo" href="/"><span className="logo-mark">t<span>.</span></span><span>techi<span className="logo-accent">hub</span><small>THE CITY IS YOURS</small></span></a><nav className="desktop-nav"><span className="nav-current">Explore city</span><button onClick={()=>setPlaces(true)}>Districts</button><button onClick={()=>setHelp(true)}>How to play</button></nav><div className="top-actions"><span className="live-pill"><i/> LIVE WORLD <b>V 0.1</b></span><button className="icon-btn" aria-label="Toggle day and night" onClick={()=>setNight(v=>!v)}>{night?'☀':'☾'}</button><button className="icon-btn" aria-label="Open help" onClick={()=>setHelp(true)}><Menu size={19}/></button></div></header><aside className="left-rail"><div className="vertical-label">WELCOME TO THE NEXT DIMENSION</div><span className="rail-line"/><div className="rail-index">01 / 04</div></aside><div className="right-rail"><button onClick={()=>setPlaces(true)}><Compass size={19}/><span>EXPLORE</span></button><button onClick={()=>setHelp(true)}><Keyboard size={19}/><span>CONTROLS</span></button><button onClick={()=>setMuted(v=>!v)} title="Audio is not yet implemented">{muted?<VolumeX size={19}/>:<Volume2 size={19}/>}<span>AUDIO</span></button></div>{!entered?<section className="hero"><div className="hero-eyebrow"><span/> A NEW KIND OF WORLD IS HERE</div><h1>THE CITY<br/>IS <em>YOURS.</em></h1><p>Not just a place on a map. A world to wander, discover and make your own. Welcome to the beginning of something extraordinary.</p><div className="hero-buttons"><button className="enter-btn" onClick={()=>setEntered(true)}>ENTER THE CITY <ArrowUpRight size={19}/></button><button className="ghost-btn" onClick={()=>setHelp(true)}>DISCOVER MORE <ChevronRight size={17}/></button></div><div className="hero-bottom"><span><span className="diamond">✦</span> A WORLD BEYOND THE SCREEN</span><span>BUILT TO EXPLORE · MADE TO CONNECT</span></div></section>:<><div className="play-banner"><span className="pulse"/> YOU'RE EXPLORING <strong>TECHIHUB CITY</strong></div><div className="location-card"><div className="location-icon"><MapPin size={19}/></div><div><small>NEARBY DESTINATION</small><strong>{nearest.name}</strong><span>{Math.round(nearest.distance)} METERS AWAY</span></div><button onClick={()=>setPlaces(true)}><ArrowUpRight size={18}/></button></div><div className="control-hint"><span>W</span><div><span>A</span><span>S</span><span>D</span></div><p>MOVE · SHIFT TO RUN<br/>DRAG TO LOOK · SCROLL TO ZOOM</p></div><button className="exit-preview" onClick={()=>setEntered(false)}>EXIT PREVIEW</button></>}
 <div className="bottom-strip"><div className="bottom-left"><span className="tiny-square"/> WORLD 001 <span className="divider-dot">/</span> CENTRAL DISTRICT</div><div className="bottom-right">IMAGINE MORE. EXPLORE FURTHER. <ArrowUpRight size={15}/></div></div>
-{(help||places)&&<div className="modal-backdrop" onClick={()=>{setHelp(false);setPlaces(false)}}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>{setHelp(false);setPlaces(false)}}><X size={22}/></button>{help?<><span className="modal-eyebrow">YOUR JOURNEY STARTS HERE</span><h2>Make the city<br/><em>your own.</em></h2><p>Explore Techihub using your keyboard. Walk the streets, discover unique districts, and experience the first chapter of our virtual world.</p><div className="instruction"><span>W A S D</span><div><strong>Move around</strong><small>Walk in any direction</small></div></div><div className="instruction"><span>SHIFT</span><div><strong>Run faster</strong><small>Hold Shift while moving</small></div></div><div className="instruction"><span>☾ / ☀</span><div><strong>Change atmosphere</strong><small>Switch between day and night</small></div></div><button className="modal-cta" onClick={()=>{setHelp(false);setEntered(true)}}>LET'S EXPLORE <ArrowUpRight size={17}/></button></>:<><span className="modal-eyebrow">YOUR CITY GUIDE</span><h2>Places worth<br/><em>discovering.</em></h2><p>Six destinations are waiting across the city. Explore on foot and find your favorites.</p><div className="place-list">{PLACES.map((p,i)=><div className="place-row" key={p.name}><span>{String(i+1).padStart(2,'0')}</span><div><strong>{p.name}</strong><small>{p.type} · {p.description}</small></div><MapPin size={17}/></div>)}</div></>}</div></div>}</main>}
+{(help||places)&&<div className="modal-backdrop" onClick={()=>{setHelp(false);setPlaces(false)}}><div className="modal" onClick={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>{setHelp(false);setPlaces(false)}}><X size={22}/></button>{help?<><span className="modal-eyebrow">YOUR JOURNEY STARTS HERE</span><h2>Make the city<br/><em>your own.</em></h2><p>Explore Techihub using your keyboard. Walk the streets, discover unique districts, and experience the first chapter of our virtual world.</p><div className="instruction"><span>W A S D</span><div><strong>Move around</strong><small>Walk in any direction</small></div></div><div className="instruction"><span>MOUSE</span><div><strong>Orbit and zoom camera</strong><small>Drag to look around; scroll to zoom</small></div></div><div className="instruction"><span>SHIFT</span><div><strong>Run faster</strong><small>Hold Shift while moving</small></div></div><div className="instruction"><span>☾ / ☀</span><div><strong>Change atmosphere</strong><small>Switch between day and night</small></div></div><button className="modal-cta" onClick={()=>{setHelp(false);setEntered(true)}}>LET'S EXPLORE <ArrowUpRight size={17}/></button></>:<><span className="modal-eyebrow">YOUR CITY GUIDE</span><h2>Places worth<br/><em>discovering.</em></h2><p>Six destinations are waiting across the city. Explore on foot and find your favorites.</p><div className="place-list">{PLACES.map((p,i)=><div className="place-row" key={p.name}><span>{String(i+1).padStart(2,'0')}</span><div><strong>{p.name}</strong><small>{p.type} · {p.description}</small></div><MapPin size={17}/></div>)}</div></>}</div></div>}</main>}
