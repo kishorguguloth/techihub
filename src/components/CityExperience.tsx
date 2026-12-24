@@ -39,22 +39,6 @@ function isWalkable(x:number,z:number):boolean {
 }
 
 
-// Keep navigation geometry in sync with the procedural building layout.
-// A small radius around the avatar prevents walking through walls or corners.
-const AVATAR_RADIUS = 0.55;
-function isWalkable(x:number,z:number):boolean {
- if(Math.abs(x)>103-AVATAR_RADIUS || Math.abs(z)>103-AVATAR_RADIUS) return false;
- if(Math.hypot(x,z)<3.65) return false;
- for(let ix=-2;ix<=2;ix++)for(let iz=-2;iz<=2;iz++){
-  if(ix===0&&iz===0)continue;
-  const bx=ix*36+18,bz=iz*36+18;
-  if(Math.abs(bx)>82||Math.abs(bz)>82)continue;
-  const seed=Math.abs(ix*17+iz*29);
-  const w=12+(seed%3)*2,d=12+(seed%4);
-  if(Math.abs(x-bx)<w/2+AVATAR_RADIUS && Math.abs(z-bz)<d/2+AVATAR_RADIUS)return false;
- }
- return true;
-}
 function Building({x,z,w,d,h,color,name}:{x:number;z:number;w:number;d:number;h:number;color:string;name?:string}){
  const floors=Math.max(2,Math.floor(h/3.4));
  const columns=Math.max(2,Math.floor(w/2.6));
