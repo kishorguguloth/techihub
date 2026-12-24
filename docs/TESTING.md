@@ -36,3 +36,18 @@ Open http://localhost:3000 and select **Enter the City**.
 7. Test both day and night scenes, and check performance on the MacBook Air M2.
 
 The source has been committed, but a build and browser playtest are still required before merging.
+
+## Reference-inspired third-person city
+
+- Run `npm run lint` and `npm run build` before merging.
+- Hold left mouse button on the 3D scene and drag: camera orbits around the avatar.
+- Scroll over the 3D scene: camera zooms in and out within limits.
+- WASD moves relative to the current camera direction; Shift runs.
+- Check that pressing keyboard arrows does not scroll the page.
+- Walk and sprint into building walls, corners and the central monument; no clipping should occur.
+- Inspect the avatar's square head, face, hair, articulated arms/legs and shoes.
+- Inspect storefront entrances, roof cornices, windows and building details.
+- Test dragging, clicking navigation controls, zooming and both day/night modes.
+- Test on a real Mac browser and check console errors and frame rate.
+
+This is an original Techihub implementation influenced by the genre of interactive city worlds, not a reproduction of third-party models, textures, or code.
